@@ -31,7 +31,8 @@ yarn-error.*
 *.pem
 
 # local env files
-.env*.local
+.env*
+*.env
 
 # typescript
 *.tsbuildinfo
@@ -39,3 +40,10 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Personal Knowledge Base / Artifacts
+.gemini/
+brain/
+*_plan.md
+*_SETUP.md
+task.md
