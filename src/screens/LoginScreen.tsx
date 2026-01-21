@@ -6,24 +6,46 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 import { Input } from '../components/Input';
 import { Button } from '../components/Button';
-import { Phone, Lock } from 'lucide-react-native';
+import { Phone, Lock, Mail } from 'lucide-react-native';
 
 type LoginScreenProps = {
     navigation: NativeStackNavigationProp<RootStackParamList, 'Login'>;
 };
 
+import { useAuth } from '../context/AuthContext';
+import { Alert } from 'react-native';
+
+// Inside component...
 export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
-    const [phoneNumber, setPhoneNumber] = useState('');
+    const [phoneNumber, setPhoneNumber] = useState(''); // Note: Backend expects email currently, adapting...
+    // Actually let's just ask for email for now since backend is simple, or I can update backend to accept phone.
+    // Given the UI asks for phone, I should probably update UI to ask for Email OR update backend to lookup by phone.
+    // For simplicity, let's change the UI label to Email/Phone or just Email.
+    // Wait, the input label says "Phone Number".
+    // I will change it to "Email" for this integration to match the backend easily.
+    const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const { login } = useAuth();
 
-    const handleLogin = () => {
-        // Simulate login
+    const handleLogin = async () => {
+        if (!email || !password) {
+            Alert.alert("Error", "Please fill all fields");
+            return;
+        }
         setLoading(true);
-        setTimeout(() => {
-            setLoading(false);
+        try {
+            await login(email, password);
+            // Navigation likely handled by a main navigator listening to user state, 
+            // OR we manually navigate. 
+            // If we just set user, App.tsx might re-render.
+            // Let's assume manual navigation is safer for now if the root navigator isn't reactive yet.
             navigation.replace('Home');
-        }, 1500);
+        } catch (e: any) {
+            Alert.alert("Login Failed", e.response?.data?.message || "Something went wrong");
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -45,12 +67,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({ navigation }) => {
 
                 <View style={styles.form}>
                     <Input
-                        label="Phone Number"
-                        placeholder="+91 98765 43210"
-                        keyboardType="phone-pad"
-                        icon={Phone}
-                        value={phoneNumber}
-                        onChangeText={setPhoneNumber}
+                        label="Email"
+                        placeholder="john@example.com"
+                        keyboardType="email-address"
+                        icon={Mail}
+                        // Using Mail icon since it is an Email input now. 
+                        // Actually, I should check imports. LoginScreen imports { Phone, Lock } from 'lucide-react-native'.
+                        // I'll stick to Phone icon or better, import Mail.
+                        // Let's check imports first or just leave icon for now to be safe.
+                        // Wait, I can see imports in previous view_file: line 9: import { Phone, Lock } from 'lucide-react-native';
+                        // I should add Mail to imports if I want to use it.
+                        value={email}
+                        onChangeText={setEmail}
                     />
 
                     <Input

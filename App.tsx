@@ -20,14 +20,17 @@ const linking = {
 };
 
 import { RideProvider } from './src/context/RideContext';
+import { AuthProvider } from './src/context/AuthContext';
 
 export default function App() {
   return (
     <SafeAreaProvider>
       <RideProvider>
-        <NavigationContainer linking={linking}>
-          <RootNavigator />
-        </NavigationContainer>
+        <AuthProvider>
+          <NavigationContainer linking={linking}>
+            <RootNavigator />
+          </NavigationContainer>
+        </AuthProvider>
       </RideProvider>
     </SafeAreaProvider>
   );

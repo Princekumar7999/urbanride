@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
 import { ScreenWrapper } from '../components/ScreenWrapper';
 import { COLORS, SPACING, SHADOWS } from '../constants/theme';
-import { Clock, MapPin, CreditCard, Download } from 'lucide-react-native';
+import { Clock, MapPin, CreditCard, Download, Trash2 } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 
@@ -11,18 +11,43 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RideHistory'>;
 import { useRide } from '../context/RideContext';
 
 
-
+import { rideService } from '../services/api';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 export const RideHistoryScreen: React.FC<Props> = ({ navigation }) => {
-    const { history } = useRide();
+    const { history, removeRide } = useRide();
 
     console.log("------------------------------------------");
     console.log("📜 RideHistoryScreen Rendered");
     console.log("📊 History Count:", history.length);
     console.log("📄 History Data:", JSON.stringify(history, null, 2));
     console.log("------------------------------------------");
+
+    const deleteRide = async (id: string) => {
+        Alert.alert(
+            "Delete Ride",
+            "Are you sure you want to delete this ride from history?",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            // Call API
+                            await rideService.deleteRide(id);
+                            // Update Context
+                            removeRide(id);
+                            Alert.alert("Success", "Ride deleted.");
+                        } catch (e) {
+                            Alert.alert("Error", "Failed to delete ride");
+                        }
+                    }
+                }
+            ]
+        );
+    };
 
     const handleDownloadReceipt = async (id: string) => {
         const ride = history.find(r => r.id === id);
@@ -138,6 +163,13 @@ export const RideHistoryScreen: React.FC<Props> = ({ navigation }) => {
                 >
                     <Download size={14} color={COLORS.primary} />
                     <Text style={styles.receiptText}>Receipt</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                    style={styles.deleteButton}
+                    onPress={() => deleteRide(item.id)}
+                >
+                    <Trash2 size={16} color={COLORS.error} />
                 </TouchableOpacity>
             </View>
         </View>
@@ -290,5 +322,8 @@ const styles = StyleSheet.create({
     emptyText: {
         fontSize: 16,
         color: COLORS.textSecondary,
+    },
+    deleteButton: {
+        padding: 8,
     }
 });

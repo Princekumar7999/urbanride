@@ -15,13 +15,12 @@ type Props = NativeStackScreenProps<RootStackParamList, 'PaymentSuccess'>;
 
 export const PaymentSuccessScreen: React.FC<Props> = ({ navigation }) => {
     const { currentRide, addToHistory, setCurrentRide, history } = useRide();
+    const [committedRideId, setCommittedRideId] = React.useState<string | null>(null);
 
     // Commit pending ride to history
     React.useEffect(() => {
         const checkAndCommit = async () => {
             console.log('[PaymentSuccess] 🧐 Checking currentRide for commit...');
-            console.log('[PaymentSuccess] CurrentRide State:', JSON.stringify(currentRide));
-
             // Check if we have a ride and it is NOT already completed
             if (currentRide && (currentRide.status === 'Pending' || !currentRide.status)) {
                 console.log('[PaymentSuccess] ➤ Found Pending Ride. Committing...');
@@ -39,11 +38,14 @@ export const PaymentSuccessScreen: React.FC<Props> = ({ navigation }) => {
 
                 console.log('[PaymentSuccess] ➤ Calling addToHistory with:', JSON.stringify(finalRide));
                 addToHistory(finalRide);
+                setCommittedRideId(finalRide.id);
 
                 // Clear pending ride from storage so it's not re-added
                 setCurrentRide(null);
-            } else {
-                console.log('[PaymentSuccess] 🛑 No valid pending ride found to commit.');
+            } else if (history.length > 0) {
+                // Fallback if we just lost currentRide but it's in history (re-render)
+                // This assumes the last added ride is the one.
+                // setCommittedRideId(history[0].id);
             }
         };
 
@@ -65,7 +67,14 @@ export const PaymentSuccessScreen: React.FC<Props> = ({ navigation }) => {
             <View style={styles.footer}>
                 <Button
                     title="Rate your Driver"
-                    onPress={() => navigation.replace('RideRating')}
+                    onPress={() => {
+                        if (committedRideId || (history.length > 0)) {
+                            const id = committedRideId || history[0].id; // Fallback to last history item
+                            navigation.replace('RideRating', { rideId: id });
+                        } else {
+                            navigation.replace('Home');
+                        }
+                    }}
                 />
                 <View style={{ height: SPACING.m }} />
                 <Button

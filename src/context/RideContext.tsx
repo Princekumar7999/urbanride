@@ -1,5 +1,6 @@
 import React, { createContext, useState, useContext, ReactNode, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { rideService } from '../services/api';
 
 export interface Ride {
     id: string;
@@ -16,6 +17,7 @@ interface RideContextType {
     history: Ride[];
     currentRide: Partial<Ride> | null;
     addToHistory: (ride: Ride) => void;
+    removeRide: (id: string) => void;
     setCurrentRide: (ride: Partial<Ride> | null) => void;
     clearHistory: () => void;
 }
@@ -30,21 +32,17 @@ export const RideProvider = ({ children }: { children: ReactNode }) => {
     useEffect(() => {
         const loadData = async () => {
             try {
-                console.log("[Context] 🔄 Loading data from storage...");
-                const storedHistory = await AsyncStorage.getItem('ride_history');
+                console.log("[Context] 🔄 Loading data from API...");
+                // 1. Load History from Backend
+                const rides = await rideService.getAllRides();
+                console.log(`[Context] ✅ Loaded ${rides.length} rides from Backend`);
+                setHistory(rides);
+
+                // 2. Load Current Ride from Local Storage (Transient state)
                 const storedCurrentRide = await AsyncStorage.getItem('current_ride');
-
-                console.log("[Context] 📦 Stored History Raw:", storedHistory ? "Found data" : "Empty");
-                console.log("[Context] 🚕 Stored CurrentRide Raw:", storedCurrentRide);
-
-                if (storedHistory) {
-                    const parsedHistory = JSON.parse(storedHistory);
-                    console.log(`[Context] ✅ Loaded ${parsedHistory.length} rides into history`);
-                    setHistory(parsedHistory);
-                }
                 if (storedCurrentRide) {
                     const parsedRide = JSON.parse(storedCurrentRide);
-                    console.log("[Context] ✅ Loaded pending ride:", parsedRide);
+                    console.log("[Context] ✅ Loaded pending ride from storage:", parsedRide);
                     setCurrentRideState(parsedRide);
                 }
             } catch (e) {
@@ -68,28 +66,33 @@ export const RideProvider = ({ children }: { children: ReactNode }) => {
         }
     };
 
-    // Helper to update History and Storage
+    // Helper to update History and Backend
     const addToHistory = async (ride: Ride) => {
         console.log(`[Context] ➕ addToHistory called for ride: ${ride.id}`);
-        setHistory(prev => {
-            if (prev.some(r => r.id === ride.id)) {
-                console.log(`[Context] ⚠️ Duplicate ride ID ${ride.id} ignored.`);
-                return prev;
-            }
-            const newHistory = [ride, ...prev];
-            console.log(`[Context] 💾 Saving updated history to storage. New Count: ${newHistory.length}`);
 
-            AsyncStorage.setItem('ride_history', JSON.stringify(newHistory))
-                .then(() => console.log("[Context] ✅ Storage Save Success"))
-                .catch(e => console.error("[Context] ❌ Storage Save Failed", e));
+        try {
+            // Save to Backend
+            const savedRide = await rideService.createRide(ride);
+            console.log("[Context] ✅ Ride saved to Backend:", savedRide);
 
-            return newHistory;
-        });
+            // Update Local State
+            setHistory(prev => [savedRide, ...prev]);
+        } catch (e) {
+            console.error("[Context] ❌ Failed to save ride to Backend", e);
+            // Optional: Implement offline queue here if needed
+        }
+    };
+
+    const removeRide = (id: string) => {
+        setHistory(prev => prev.filter(r => r.id !== id));
     };
 
     const clearHistory = async () => {
         setHistory([]);
-        await AsyncStorage.removeItem('ride_history');
+        // Ideally we shouldn't clear backend DB from client easily, 
+        // effectively just clearing local view for now or call an API to delete all if required.
+        // For this assignment, we'll just clear the local state to simulate 'clear'.
+        console.warn("[Context] Clear History only clears local view, not backend data.");
     };
 
     return (
@@ -97,6 +100,7 @@ export const RideProvider = ({ children }: { children: ReactNode }) => {
             history,
             currentRide,
             addToHistory,
+            removeRide,
             setCurrentRide,
             clearHistory
         }}>

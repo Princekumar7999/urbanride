@@ -13,8 +13,8 @@ type LocationSearchScreenProps = {
 };
 
 const SAVED_PLACES = [
-    { id: '1', title: 'Work', address: '123 Business Park, Tech City', type: 'saved' },
-    { id: '2', title: 'Home', address: '45 Green Avenue, Suburbs', type: 'saved' },
+    { id: '1', title: 'temple', address: 'iskcon,bengaluru', type: 'saved' },
+    { id: '2', title: 'truffles', address: 'koramangala,bengaluru', type: 'saved' },
 ];
 
 const RECENT_SEARCHES_KEY = '@urbanride_recent_searches';

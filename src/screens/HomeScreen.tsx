@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS, SPACING, SHADOWS } from '../constants/theme';
 import { MAP_STYLE } from '../constants/mapStyle';
-import { Search, Menu, ArrowLeft, Clock } from 'lucide-react-native';
+import { Search, Menu, ArrowLeft, Clock, LogOut } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
@@ -14,6 +14,7 @@ import { FindingDriverOverlay } from '../components/FindingDriverOverlay';
 import { RiderInfoCard } from '../components/RiderInfoCard';
 import { MOCK_NEARBY_CARS } from '../utils/mockData';
 import { useRide } from '../context/RideContext';
+import { useAuth } from '../context/AuthContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -43,6 +44,7 @@ export const HomeScreen: React.FC<Props> = ({ navigation, route }) => {
     const insets = useSafeAreaInsets();
     const mapRef = useRef<MapView>(null);
     const { setCurrentRide } = useRide();
+    const { logout } = useAuth();
 
     // State
     const [rideState, setRideState] = useState<RideState>('IDLE');
@@ -342,10 +344,10 @@ export const HomeScreen: React.FC<Props> = ({ navigation, route }) => {
                 <View style={[styles.headerContainer, { paddingTop: insets.top + SPACING.s }]}>
                     <TouchableOpacity
                         style={styles.menuButton}
-                        onPress={() => navigation.navigate('RideHistory')}
+                        onPress={() => navigation.navigate('Profile')}
                     >
                         <View style={styles.shadowCircle}>
-                            <Clock size={24} color={COLORS.text} />
+                            <Menu size={24} color={COLORS.text} />
                         </View>
                     </TouchableOpacity>
 
@@ -357,6 +359,15 @@ export const HomeScreen: React.FC<Props> = ({ navigation, route }) => {
                         <Text style={styles.searchText}>Where to?</Text>
                         <View style={styles.timeButton}>
                             <Search size={20} color={COLORS.text} />
+                        </View>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.menuButton, { marginRight: 0, marginLeft: SPACING.m }]}
+                        onPress={logout}
+                    >
+                        <View style={styles.shadowCircle}>
+                            <LogOut size={24} color={COLORS.error} />
                         </View>
                     </TouchableOpacity>
                 </View>

@@ -4,8 +4,9 @@ export type RootStackParamList = {
     Home: { destination?: any } | undefined;
     LocationSearch: undefined;
     Payment: { amount: number };
-    PaymentSuccess: undefined;
+    PaymentSuccess: { rideId?: string };
     PaymentFailure: undefined;
-    RideRating: undefined;
+    RideRating: { rideId: string };
     RideHistory: undefined;
+    Profile: undefined;
 };

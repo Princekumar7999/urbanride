@@ -9,6 +9,8 @@ import { Button } from '../components/Button';
 import { CreditCard } from 'lucide-react-native';
 import { useRide } from '../context/RideContext';
 
+import { paymentService } from '../services/api';
+
 type Props = NativeStackScreenProps<RootStackParamList, 'Payment'>;
 
 export const PaymentScreen: React.FC<Props> = ({ navigation, route }) => {
@@ -17,59 +19,6 @@ export const PaymentScreen: React.FC<Props> = ({ navigation, route }) => {
     const [paymentMethod, setPaymentMethod] = useState<'card' | 'amazon_pay' | 'wallet'>('card');
     const [walletBalance, setWalletBalance] = useState(200); // Mock Wallet Balance re-inits on refresh
     const [isProcessing, setIsProcessing] = useState(false);
-
-    // -------------------------------------------------------------------------
-    // ⚠️ DEVELOPMENT ONLY: DIRECT STRIPE API CALL
-    // In a real app, this MUST be done on a backend server to keep keys secure.
-    // -------------------------------------------------------------------------
-    const STRIPE_SECRET_KEY = 'sk_test_PLACEHOLDER'; // TODO: Replace with your actual key or use env var
-
-    const createCheckoutSession = async (method: string) => {
-        try {
-            const formData = new URLSearchParams();
-            // Pass ONLY the selected method to Stripe
-            formData.append('payment_method_types[]', method);
-
-            // Amazon Pay often requires USD or specific currencies. INR might not be supported.
-            const currency = method === 'amazon_pay' ? 'usd' : 'inr';
-            formData.append('line_items[0][price_data][currency]', currency);
-            formData.append('line_items[0][price_data][product_data][name]', 'UrbanRide Trip');
-
-            // Stripe requires ~50 cents (~₹45-50). forcing min 50 INR for success
-            const finalAmount = Math.max(amount, 50);
-            formData.append('line_items[0][price_data][unit_amount]', String(Math.round(finalAmount * 100)));
-
-            formData.append('line_items[0][quantity]', '1');
-            formData.append('mode', 'payment');
-
-            // Use Expo Linking to get correct redirect URL for Web or Native
-            const successUrl = Linking.createURL('payment-success');
-            const cancelUrl = Linking.createURL('payment-failure'); // Redirect to Failure Screen
-
-            formData.append('success_url', successUrl);
-            formData.append('cancel_url', cancelUrl);
-
-            const response = await fetch('https://api.stripe.com/v1/checkout/sessions', {
-                method: 'POST',
-                headers: {
-                    'Authorization': `Bearer ${STRIPE_SECRET_KEY}`,
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                },
-                body: formData.toString(),
-            });
-
-            const data = await response.json();
-            if (data.error) {
-                Alert.alert("Stripe Error", data.error.message);
-                return null;
-            }
-            return data.url;
-        } catch (error) {
-            console.error("Stripe API failed", error);
-            Alert.alert("Error", "Failed to create checkout session");
-            return null;
-        }
-    };
 
     const handleWalletPayment = () => {
         setIsProcessing(true);
@@ -84,7 +33,7 @@ export const PaymentScreen: React.FC<Props> = ({ navigation, route }) => {
                 }
 
                 Alert.alert("Success", `Paid ₹${amount} from Wallet. Remaining: ₹${walletBalance - amount}`);
-                navigation.replace('PaymentSuccess');
+                navigation.replace('PaymentSuccess', { rideId: currentRide?.id });
             } else {
                 setIsProcessing(false);
                 Alert.alert("Insufficient Balance", `Your wallet balance is ₹${walletBalance}. Please use another method.`);
@@ -93,36 +42,41 @@ export const PaymentScreen: React.FC<Props> = ({ navigation, route }) => {
     };
 
     const handleStripePayment = async (method: string) => {
-        if (STRIPE_SECRET_KEY.includes('PLACEHOLDER')) {
-            Alert.alert("Configuration Missing", "Please paste your Stripe Secret Key (sk_test_...) into PaymentScreen.tsx line 19.");
-            return;
-        }
-
         setIsProcessing(true);
-        const checkoutUrl = await createCheckoutSession(method);
+        try {
+            // Create Deep Links for Redirect
+            const successUrl = Linking.createURL('payment-success');
+            const cancelUrl = Linking.createURL('payment-failure');
 
-        if (checkoutUrl) {
-            // Update Context for Stripe method
-            if (currentRide) {
-                setCurrentRide({ ...currentRide, mode: method === 'amazon_pay' ? 'Amazon Pay' : 'Card' });
-            }
+            console.log("Redirect Utils:", { successUrl, cancelUrl });
 
-            try {
+            const data = await paymentService.createPaymentSession(amount, method, successUrl, cancelUrl);
+
+            if (data?.url) {
+                // Update Context for Stripe method
+                if (currentRide) {
+                    setCurrentRide({ ...currentRide, mode: method === 'amazon_pay' ? 'Amazon Pay' : 'Card' });
+                }
+
                 if (Platform.OS === 'web') {
-                    window.open(checkoutUrl, '_blank');
+                    window.open(data.url, '_blank');
                     alert("Opening Stripe Checkout...");
                 } else {
-                    await RNLinking.openURL(checkoutUrl);
+                    await RNLinking.openURL(data.url);
                 }
-            } catch (err) {
-                console.log("Could not open URL", err);
-            }
 
-            setTimeout(() => {
+                setTimeout(() => {
+                    setIsProcessing(false);
+                }, 3000);
+
+            } else {
+                Alert.alert("Error", "Failed to initialize payment.");
                 setIsProcessing(false);
-            }, 3000);
-
-        } else {
+            }
+        } catch (error: any) {
+            console.error("Payment Error:", error);
+            const errorMessage = error.response?.data?.error || error.message || "Could not initiate payment session.";
+            Alert.alert("Payment Error", errorMessage);
             setIsProcessing(false);
         }
     };

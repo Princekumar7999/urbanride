@@ -7,23 +7,42 @@ import { Star, User, MapPin } from 'lucide-react-native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/types';
 
+import { rideService } from '../services/api';
+
 type Props = NativeStackScreenProps<RootStackParamList, 'RideRating'>;
 
-export const RideRatingScreen: React.FC<Props> = ({ navigation }) => {
+export const RideRatingScreen: React.FC<Props> = ({ navigation, route }) => {
+    const { rideId } = route.params || {};
     const [rating, setRating] = useState(0);
     const [feedback, setFeedback] = useState('');
+    const [submitting, setSubmitting] = useState(false);
 
-    const handleSubmit = () => {
+    const handleSubmit = async () => {
         if (rating === 0) {
             Alert.alert("Rate your ride", "Please select a star rating to continue.");
             return;
         }
 
-        Alert.alert(
-            "Thank you!",
-            "Your feedback helps us improve.",
-            [{ text: "OK", onPress: () => navigation.navigate('Home') }]
-        );
+        if (!rideId) {
+            Alert.alert("Error", "Ride ID missing.");
+            navigation.navigate('Home');
+            return;
+        }
+
+        setSubmitting(true);
+        try {
+            await rideService.updateRide(rideId, { rating, feedback });
+            Alert.alert(
+                "Thank you!",
+                "Your feedback helps us improve.",
+                [{ text: "OK", onPress: () => navigation.navigate('Home') }]
+            );
+        } catch (e: any) {
+            console.error("Rating Error", e);
+            Alert.alert("Error", "Failed to submit rating. Please try again.");
+        } finally {
+            setSubmitting(false);
+        }
     };
 
     return (

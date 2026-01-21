@@ -12,20 +12,54 @@ type SignupScreenProps = {
     navigation: NativeStackNavigationProp<RootStackParamList, 'Signup'>;
 };
 
+import { useAuth } from '../context/AuthContext';
+import { Alert } from 'react-native';
+
 export const SignupScreen: React.FC<SignupScreenProps> = ({ navigation }) => {
     const [name, setName] = useState('');
     const [email, setEmail] = useState('');
     const [phone, setPhone] = useState('');
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
+    const { register } = useAuth();
 
-    const handleSignup = () => {
+    const handleSignup = async () => {
+        // DEBUG ALERT
+        Alert.alert("Debug", `Signup pressed. Data: ${name}`);
+
+        if (!name || !email || !phone || !password) {
+            Alert.alert("Error", "Please fill all fields");
+            return;
+        }
+
         setLoading(true);
-        setTimeout(() => {
+        try {
+            // DEBUG ALERT
+            Alert.alert("Debug", "Sending request... check terminal for logs");
+
+            await register(name, email, phone, password);
+
+            Alert.alert("Success", "Account created successfully!");
+            // Navigation handled automatically by AuthContext
+        } catch (e: any) {
+            console.error("Signup error:", e);
+            const errMsg = e.response?.data?.message || e.message || "Connection failed";
+
+            if (errMsg.includes("User already exists")) {
+                Alert.alert(
+                    "Account Exists",
+                    "This email is already registered.\n\nPlease log in instead.",
+                    [
+                        { text: "Cancel", style: "cancel" },
+                        { text: "Log In", onPress: () => navigation.navigate('Login') }
+                    ]
+                );
+            } else {
+                Alert.alert("Signup Failed", errMsg);
+            }
+        } finally {
             setLoading(false);
-            // For now, go to Login
-            navigation.navigate('Login');
-        }, 1500);
+        }
     };
 
     return (
